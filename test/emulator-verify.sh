@@ -72,6 +72,14 @@ PYX
   return 0
 }
 
+scroll_top() {
+  local i
+  for i in 1 2 3 4 5 6; do
+    adb shell input swipe "$cx" $((H * 25 / 100)) "$cx" $((H * 80 / 100)) 300
+    sleep 1
+  done
+}
+
 tap_id_scroll() {
   local i
   for i in 1 2 3 4 5 6 7 8; do
@@ -194,7 +202,8 @@ cat /tmp/ping.txt
 FWD=$(adb logcat -d | grep -c "forwarded dns query")
 echo "  forwarded DNS packets logged: ${FWD:-0}"
 adb logcat -d | grep "forwarded dns query" | tail -3 || true
-CNT=$(text_of_scroll tvVpnCount)
+scroll_top
+CNT=$(text_of tvVpnCount)
 echo "  counter on screen: $CNT"
 adb exec-out screencap -p > /tmp/04-vpn-counting.png
 if [ "${FWD:-0}" -gt 0 ]; then
@@ -218,6 +227,7 @@ else
 fi
 
 say "turn the VPN off"
+scroll_top
 tap_id_scroll btnVpn || fail "vpn button not found"
 sleep 4
 V=$(text_of_scroll tvVpnStatus)
@@ -229,6 +239,7 @@ esac
 adb exec-out screencap -p > /tmp/06-vpn-off.png
 
 say "phone section"
+scroll_top
 adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 20 / 100)) 300
 sleep 2
 adb exec-out screencap -p > /tmp/07-phone-section.png
