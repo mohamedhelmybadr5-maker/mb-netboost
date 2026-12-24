@@ -194,7 +194,6 @@ adb shell ip route show table all 2>/dev/null | grep -i " tun" | head -5 || true
 
 echo "--- make the phone resolve names while the VPN is up"
 adb shell ping -c 1 -W 3 example.com > /tmp/ping.txt 2>&1 || true
-adb shell am start -a android.intent.action.VIEW -d "https://example.com" >/dev/null 2>&1 || true
 adb shell ping -c 1 -W 3 cloudflare.com >> /tmp/ping.txt 2>&1 || true
 sleep 8
 cat /tmp/ping.txt
@@ -226,7 +225,11 @@ else
   echo "WARN: 8.8.8.8 did not answer (emulator network, not necessarily the app)"
 fi
 
-say "turn the VPN off"
+say "back to the app after the lookups"
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 4
 scroll_top
 tap_id_scroll btnVpn || fail "vpn button not found"
 sleep 4
