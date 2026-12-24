@@ -254,6 +254,16 @@ adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 15 / 100)) 300
 sleep 2
 adb exec-out screencap -p > /tmp/08-tips-about.png
 
+say "developer credit"
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  adb shell input swipe "$cx" $((H * 78 / 100)) "$cx" $((H * 22 / 100)) 250
+  sleep 1
+done
+adb exec-out screencap -p > /tmp/09-about.png
+echo "developer: $(text_of tvDeveloper)"
+echo "phone:     $(text_of tvPhone)"
+echo "version:   $(text_of tvVersion)"
+
 say "crashes and app logs"
 adb logcat -d > /tmp/logcat.txt || true
 if grep -qi "FATAL EXCEPTION" /tmp/logcat.txt; then

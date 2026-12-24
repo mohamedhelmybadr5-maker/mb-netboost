@@ -50,6 +50,7 @@ class DnsVpnService : VpnService() {
     private var dnsIp: String = "1.1.1.1"
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Log.i(TAG, "onStartCommand action=" + (intent?.action ?: "start"))
         if (intent?.action == ACTION_STOP) {
             shutdown()
             return START_NOT_STICKY
@@ -263,6 +264,7 @@ class DnsVpnService : VpnService() {
     }
 
     private fun shutdown() {
+        Log.i(TAG, "shutdown")
         stopped = true
         VpnState.running = false
         VpnState.notifyChanged()
@@ -277,6 +279,7 @@ class DnsVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        Log.i(TAG, "onDestroy")
         stopped = true
         VpnState.running = false
         VpnState.notifyChanged()

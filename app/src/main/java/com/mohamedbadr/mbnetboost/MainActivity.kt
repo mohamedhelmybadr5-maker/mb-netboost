@@ -213,6 +213,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun toggleVpn() {
         if (VpnState.running) {
+            Log.i(TAG, "stop requested from the screen")
+            val stopIntent = Intent(this, DnsVpnService::class.java)
+                .setAction(DnsVpnService.ACTION_STOP)
+            try {
+                startService(stopIntent)
+            } catch (e: Exception) {
+                Log.w(TAG, "stop intent failed: " + e.message)
+            }
             stopService(Intent(this, DnsVpnService::class.java))
             binding.tvVpnStatus.text = "الحالة: بيقف دلوقتي..."
             return
