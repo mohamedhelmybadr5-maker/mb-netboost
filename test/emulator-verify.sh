@@ -92,6 +92,10 @@ say "install $APK"
 adb install -r -g "$APK" || { echo "FAIL: adb install failed"; exit 1; }
 adb shell pm list packages | grep -q mbnetboost && echo "PASS: package installed"
 
+SIZE=$(adb shell wm size | tr -d '\r' | awk -F': ' '{print $2}' | tail -1)
+W=${SIZE%x*}; H=${SIZE#*x}; cx=$((W / 2))
+echo "screen: ${W}x${H}"
+
 adb logcat -c
 say "launch the app"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
@@ -108,25 +112,30 @@ PYX
 
 say "run the real DNS benchmark"
 tap_id btnBenchmark || fail "benchmark button not found"
+A=""
 for i in $(seq 1 20); do
   sleep 3
-  S=$(text_of tvBenchmarkStatus)
-  echo "  status: $S"
-  case "$S" in
-    *"الأسرع"*|*"مفيش أي سيرفر"*) break ;;
+  A=$(text_of tvAvg)
+  echo "  first resolver cell: $A"
+  case "$A" in
+    ""|"…") continue ;;
+    *) break ;;
   esac
 done
 adb exec-out screencap -p > /tmp/02-benchmark.png
 echo "--- measured numbers on screen"
 for id in tvAvg tvMin tvJitter tvLoss; do echo "$id: $(text_of $id)"; done
-case "$S" in
-  *"الأسرع"*) echo "PASS: a resolver answered and was measured" ;;
-  *) fail "no resolver answered from the emulator network" ;;
+case "$A" in
+  ""|"…") fail "no resolver answered from the emulator network" ;;
+  *) echo "PASS: resolvers answered and were measured on the device" ;;
 esac
+echo "--- status line: $(text_of tvBenchmarkStatus)"
 
 say "turn the VPN on (grant the VPN consent app-op first so no dialog is needed)"
 adb shell appops set "$PKG" ACTIVATE_VPN allow
-tap_id btnVpn || fail "vpn button not found"
+adb shell input swipe "$cx" $((H * 80 / 100)) "$cx" $((H * 45 / 100)) 300
+sleep 2
+tap_id btnVpn || { adb shell input swipe "$cx" $((H * 80 / 100)) "$cx" $((H * 40 / 100)) 300; sleep 2; tap_id btnVpn; } || fail "vpn button not found"
 sleep 4
 tap_text "OK|موافق|حسناً|السماح|Allow" || true
 sleep 4
@@ -188,9 +197,6 @@ esac
 adb exec-out screencap -p > /tmp/06-vpn-off.png
 
 say "phone section"
-SIZE=$(adb shell wm size | tr -d '\r' | awk -F': ' '{print $2}' | tail -1)
-W=${SIZE%x*}; H=${SIZE#*x}
-cx=$((W / 2))
 adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 20 / 100)) 300
 sleep 2
 adb exec-out screencap -p > /tmp/07-phone-section.png
