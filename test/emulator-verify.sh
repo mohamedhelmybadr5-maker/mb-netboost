@@ -72,6 +72,27 @@ PYX
   return 0
 }
 
+tap_id_scroll() {
+  local i
+  for i in 1 2 3 4 5 6 7 8; do
+    if tap_id "$1"; then return 0; fi
+    adb shell input swipe "$cx" $((H * 78 / 100)) "$cx" $((H * 48 / 100)) 300
+    sleep 2
+  done
+  return 1
+}
+
+text_of_scroll() {
+  local i v
+  for i in 1 2 3 4 5 6 7 8; do
+    v=$(text_of "$1")
+    if [ -n "$v" ]; then echo "$v"; return 0; fi
+    adb shell input swipe "$cx" $((H * 78 / 100)) "$cx" $((H * 48 / 100)) 300
+    sleep 2
+  done
+  echo ""
+}
+
 text_of() {
   dump_ui
   python3 - "$1" <<'PYX'
@@ -136,13 +157,11 @@ echo "--- status line: $(text_of tvBenchmarkStatus)"
 
 say "turn the VPN on (grant the VPN consent app-op first so no dialog is needed)"
 adb shell appops set "$PKG" ACTIVATE_VPN allow
-adb shell input swipe "$cx" $((H * 80 / 100)) "$cx" $((H * 45 / 100)) 300
-sleep 2
-tap_id btnVpn || { adb shell input swipe "$cx" $((H * 80 / 100)) "$cx" $((H * 40 / 100)) 300; sleep 2; tap_id btnVpn; } || fail "vpn button not found"
+tap_id_scroll btnVpn || fail "vpn button not found"
 sleep 4
 tap_text "OK|موافق|حسناً|السماح|Allow" || true
 sleep 4
-V=$(text_of tvVpnStatus)
+V=$(text_of_scroll tvVpnStatus)
 echo "  vpn status: $V"
 case "$V" in
   *"شغال"*) echo "PASS: the local VPN reports it is running" ;;
@@ -159,29 +178,30 @@ else
 fi
 
 say "does DNS actually go through the tunnel?"
-BEFORE=$(text_of tvVpnCount)
-echo "  counter before: $BEFORE"
-adb shell ping -c 2 example.com >/tmp/ping.txt 2>&1 || true
+echo "--- the VPN network as the system sees it"
+adb shell dumpsys connectivity 2>/dev/null | grep -iE "type: VPN" | head -2 || true
+adb shell dumpsys connectivity 2>/dev/null | grep -oE "DnsAddresses: \[ [^]]*\]" | head -4 || true
+adb shell ip rule 2>/dev/null | head -10 || true
+adb shell ip route show table all 2>/dev/null | grep -i " tun" | head -5 || true
+
+echo "--- make the phone resolve names while the VPN is up"
+adb shell ping -c 1 -W 3 example.com > /tmp/ping.txt 2>&1 || true
+adb shell am start -a android.intent.action.VIEW -d "https://example.com" >/dev/null 2>&1 || true
+adb shell ping -c 1 -W 3 cloudflare.com >> /tmp/ping.txt 2>&1 || true
+sleep 8
 cat /tmp/ping.txt
-adb shell 'getprop net.dns1' || true
-sleep 3
-AFTER=$(text_of tvVpnCount)
-echo "  counter after:  $AFTER"
-adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 45 / 100)) 300
-sleep 2
-echo "  counter on screen: $(text_of tvVpnCount)"
-echo "--- forwarded DNS packets logged by the service"
-adb logcat -d | grep -c "forwarded dns query" || true
-adb logcat -d | grep "forwarded dns query" | tail -3 || true
-echo "--- what the system thinks the DNS servers are"
-adb shell dumpsys connectivity 2>/dev/null | grep -iE "DnsAddresses" | head -5 || true
+
 FWD=$(adb logcat -d | grep -c "forwarded dns query")
-if [ "$BEFORE" != "$AFTER" ] || [ "${FWD:-0}" -gt 0 ]; then
+echo "  forwarded DNS packets logged: ${FWD:-0}"
+adb logcat -d | grep "forwarded dns query" | tail -3 || true
+CNT=$(text_of_scroll tvVpnCount)
+echo "  counter on screen: $CNT"
+adb exec-out screencap -p > /tmp/04-vpn-counting.png
+if [ "${FWD:-0}" -gt 0 ]; then
   echo "PASS: DNS queries passed through the local VPN"
 else
   fail "the tunnel forwarded no DNS query (resolver change may not be active)"
 fi
-adb exec-out screencap -p > /tmp/04-vpn-counting.png
 
 say "notification shade"
 adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
@@ -198,9 +218,9 @@ else
 fi
 
 say "turn the VPN off"
-tap_id btnVpn || fail "vpn button not found"
+tap_id_scroll btnVpn || fail "vpn button not found"
 sleep 4
-V=$(text_of tvVpnStatus)
+V=$(text_of_scroll tvVpnStatus)
 echo "  vpn status: $V"
 case "$V" in
   *"متوقف"*) echo "PASS: the VPN stopped" ;;
@@ -212,9 +232,9 @@ say "phone section"
 adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 20 / 100)) 300
 sleep 2
 adb exec-out screencap -p > /tmp/07-phone-section.png
-echo "storage: $(text_of tvStorage)"
-echo "ram:     $(text_of tvRam)"
-echo "battery: $(text_of tvBattery)"
+echo "storage: $(text_of_scroll tvStorage)"
+echo "ram:     $(text_of_scroll tvRam)"
+echo "battery: $(text_of_scroll tvBattery)"
 
 adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 15 / 100)) 300
 sleep 2
