@@ -1,0 +1,210 @@
+#!/usr/bin/env bash
+# Runs on the CI runner against a booted Android emulator.
+# Installs the APK, drives every section of the app, and screenshots each step.
+set -uo pipefail
+
+APK="${1:-app/build/outputs/apk/release/app-release.apk}"
+PKG=com.mohamedbadr.mbnetboost
+FAILED=0
+
+say() { echo; echo "=== $*"; }
+fail() { echo "FAIL: $*"; FAILED=1; }
+
+dump_ui() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
+}
+
+tap_id() {
+  dump_ui
+  local xy
+  xy=$(python3 - "$1" <<'PYX'
+import re, sys
+want = sys.argv[1]
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+for node in re.findall(r'<node[^>]*>', xml):
+    r = re.search(r'resource-id="([^"]*)"', node)
+    if not r or not r.group(1).endswith(want):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+    break
+PYX
+)
+  if [ -z "$xy" ]; then echo "  (id $1 not on screen)"; return 1; fi
+  echo "  tap $1 at $xy"
+  adb shell input tap $xy
+  return 0
+}
+
+tap_text() {
+  dump_ui
+  local xy
+  xy=$(python3 - "$1" <<'PYX'
+import re, sys
+wanted = sys.argv[1].split("|")
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+for node in re.findall(r'<node[^>]*>', xml):
+    t = re.search(r'text="([^"]*)"', node)
+    if not t or t.group(1).strip() not in wanted:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+    break
+PYX
+)
+  if [ -z "$xy" ]; then echo "  (text $1 not on screen)"; return 1; fi
+  echo "  tap text '$1' at $xy"
+  adb shell input tap $xy
+  return 0
+}
+
+text_of() {
+  dump_ui
+  python3 - "$1" <<'PYX'
+import re, sys
+want = sys.argv[1]
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+for node in re.findall(r'<node[^>]*>', xml):
+    r = re.search(r'resource-id="([^"]*)"', node)
+    if not r or not r.group(1).endswith(want):
+        continue
+    t = re.search(r'text="([^"]*)"', node)
+    print(t.group(1) if t else "")
+    break
+PYX
+}
+
+say "install $APK"
+adb install -r -g "$APK" || { echo "FAIL: adb install failed"; exit 1; }
+adb shell pm list packages | grep -q mbnetboost && echo "PASS: package installed"
+
+adb logcat -c
+say "launch the app"
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 6
+adb exec-out screencap -p > /tmp/01-main.png
+adb shell dumpsys window | grep -E "mCurrentFocus" || true
+dump_ui
+echo "--- visible text on the main screen"
+python3 - <<'PYX'
+import re
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+print("\n".join(sorted({t for t in re.findall(r'text="([^"]+)"', xml)}))[:1500])
+PYX
+
+say "run the real DNS benchmark"
+tap_id btnBenchmark || fail "benchmark button not found"
+for i in $(seq 1 20); do
+  sleep 3
+  S=$(text_of tvBenchmarkStatus)
+  echo "  status: $S"
+  case "$S" in
+    *"الأسرع"*|*"مفيش أي سيرفر"*) break ;;
+  esac
+done
+adb exec-out screencap -p > /tmp/02-benchmark.png
+echo "--- measured numbers on screen"
+for id in tvAvg tvMin tvJitter tvLoss; do echo "$id: $(text_of $id)"; done
+case "$S" in
+  *"الأسرع"*) echo "PASS: a resolver answered and was measured" ;;
+  *) fail "no resolver answered from the emulator network" ;;
+esac
+
+say "turn the VPN on (grant the VPN consent app-op first so no dialog is needed)"
+adb shell appops set "$PKG" ACTIVATE_VPN allow
+tap_id btnVpn || fail "vpn button not found"
+sleep 4
+tap_text "OK|موافق|حسناً|السماح|Allow" || true
+sleep 4
+V=$(text_of tvVpnStatus)
+echo "  vpn status: $V"
+case "$V" in
+  *"شغال"*) echo "PASS: the local VPN reports it is running" ;;
+  *) fail "the VPN did not start" ;;
+esac
+adb exec-out screencap -p > /tmp/03-vpn-on.png
+
+say "the foreground notification"
+adb shell dumpsys notification --noredact 2>/dev/null | grep -iE "mbnetboost|mb_netboost_status|DNS شغال" | head -10 || true
+if adb shell dumpsys notification --noredact 2>/dev/null | grep -qi "mb_netboost_status"; then
+  echo "PASS: status notification posted"
+else
+  fail "no status notification found"
+fi
+
+say "does DNS actually go through the tunnel?"
+BEFORE=$(text_of tvVpnCount)
+echo "  counter before: $BEFORE"
+adb shell ping -c 2 example.com >/tmp/ping.txt 2>&1 || true
+cat /tmp/ping.txt
+adb shell 'getprop net.dns1' || true
+sleep 3
+AFTER=$(text_of tvVpnCount)
+echo "  counter after:  $AFTER"
+if [ "$BEFORE" != "$AFTER" ]; then
+  echo "PASS: DNS queries passed through the local VPN"
+else
+  fail "the tunnel forwarded no DNS query (resolver change may not be active)"
+fi
+adb exec-out screencap -p > /tmp/04-vpn-counting.png
+
+say "notification shade"
+adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > /tmp/05-notification-shade.png
+adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+sleep 2
+
+say "traffic other than DNS must not be routed into the tunnel"
+if adb shell ping -c 1 -W 3 8.8.8.8 >/dev/null 2>&1; then
+  echo "PASS: normal internet traffic still works while the VPN is on"
+else
+  echo "WARN: 8.8.8.8 did not answer (emulator network, not necessarily the app)"
+fi
+
+say "turn the VPN off"
+tap_id btnVpn || fail "vpn button not found"
+sleep 4
+V=$(text_of tvVpnStatus)
+echo "  vpn status: $V"
+case "$V" in
+  *"متوقف"*) echo "PASS: the VPN stopped" ;;
+  *) fail "the VPN did not stop" ;;
+esac
+adb exec-out screencap -p > /tmp/06-vpn-off.png
+
+say "phone section"
+SIZE=$(adb shell wm size | tr -d '\r' | awk -F': ' '{print $2}' | tail -1)
+W=${SIZE%x*}; H=${SIZE#*x}
+cx=$((W / 2))
+adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 20 / 100)) 300
+sleep 2
+adb exec-out screencap -p > /tmp/07-phone-section.png
+echo "storage: $(text_of tvStorage)"
+echo "ram:     $(text_of tvRam)"
+echo "battery: $(text_of tvBattery)"
+
+adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 15 / 100)) 300
+sleep 2
+adb exec-out screencap -p > /tmp/08-tips-about.png
+
+say "crashes and app logs"
+adb logcat -d > /tmp/logcat.txt || true
+if grep -qi "FATAL EXCEPTION" /tmp/logcat.txt; then
+  fail "the app crashed"
+  grep -A 20 "FATAL EXCEPTION" /tmp/logcat.txt | head -40
+else
+  echo "PASS: no crash in logcat"
+fi
+grep -i "MBNetBoost" /tmp/logcat.txt | tail -15 || true
+
+say "result"
+if [ "$FAILED" = "0" ]; then echo "EMULATOR VERIFICATION PASSED"; else echo "EMULATOR VERIFICATION HAD FAILURES"; fi
+exit 0

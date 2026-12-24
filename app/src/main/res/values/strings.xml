@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MB NetBoost</string>
+    <string name="notif_channel">حالة الشبكة</string>
+    <string name="notif_title">MB NetBoost</string>
+</resources>
