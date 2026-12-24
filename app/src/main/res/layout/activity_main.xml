@@ -114,7 +114,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="تنبيه مهم: الأرقام دي سرعة استجابة سيرفر الـDNS نفسه، مش بنج اللعبة. تغيير الـDNS مش بيضمن تقليل بنج اللعبة — بنج اللعبة بيعتمد على المسافة لسيرفر اللعبة وطريق الاتصال." />
+                    android:text="تنبيه مهم: الأرقام دي هي سرعة استجابة سيرفر الـDNS نفسه، مش بنج اللعبة. تغيير الـDNS مش بيضمن تقليل بنج اللعبة — بنج اللعبة بيعتمد على المسافة لسيرفر اللعبة وطريق الاتصال." />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -186,7 +186,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="استعلامات عدّت من الـVPN: 0"
+                    android:text="استعلامات DNS عدّت من الـVPN: 0"
                     android:textColor="@color/text_faint"
                     android:textSize="12sp" />
 
@@ -195,7 +195,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="الشغل بيتم عن طريق VPN محلي على جهازك، وأندرويد هيعرض مفتاح VPN في شريط الحالة طول ما هو شغال. التطبيق مش بيمرر أي ترافيك غير استعلامات DNS اللي بتروح للسيرفر المختار، ومش بيجمع أي بيانات عنك." />
+                    android:text="الشغل كله عن طريق VPN محلي على جهازك، وأندرويد هيعرض مفتاح VPN في شريط الحالة طول ما هو شغال. التطبيق مش بيمرر أي ترافيك غير استعلامات DNS اللي بتروح للسيرفر المختار، ومش بيجمع أي بيانات عنك." />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -222,7 +222,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="بيتم التحقق من التطبيقات المثبتة..." />
+                    android:text="بنتأكد من التطبيقات المثبتة..." />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnFreeFire"
@@ -271,7 +271,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="قراءة مباشرة لحالة الجهاز، واختصارات سريعة لإعدادات النظام." />
+                    android:text="بنقرا حالة الجهاز مباشرة، ومعاها اختصارات سريعة لإعدادات النظام." />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -459,7 +459,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="الأرقام دي مقروءة من نظام أندرويد مباشرة. التطبيق مش بيعمل تحسين سحري ومش بيقفل تطبيقات من غير علمك." />
+                    android:text="الأرقام دي بتتقري من نظام أندرويد على طول. التطبيق مش بيعمل تحسين سحري ومش بيقفل تطبيقات من غير علمك." />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

@@ -38,7 +38,7 @@ class MainActivity : AppCompatActivity() {
     private val vpnPermission =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) startVpn()
-            else toast("من غير موافقة على الـVPN مش هيقدر يشتغل.")
+            else toast("من غير موافقتك على الـVPN مش هيشتغل.")
         }
 
     private val notificationPermission =
@@ -137,7 +137,7 @@ class MainActivity : AppCompatActivity() {
         if (benchmarking) return
         benchmarking = true
         binding.btnBenchmark.isEnabled = false
-        binding.tvBenchmarkStatus.text = "بيتم القياس دلوقتي: استعلامات DNS حقيقية للسيرفرات التلاتة..."
+        binding.tvBenchmarkStatus.text = "بنقيس دلوقتي: استعلامات DNS حقيقية للسيرفرات التلاتة..."
         for (row in rows.values) {
             row.tvAvg.text = "…"
             row.tvMin.text = "…"
@@ -214,7 +214,7 @@ class MainActivity : AppCompatActivity() {
     private fun toggleVpn() {
         if (VpnState.running) {
             stopService(Intent(this, DnsVpnService::class.java))
-            binding.tvVpnStatus.text = "الحالة: بيتم الإيقاف..."
+            binding.tvVpnStatus.text = "الحالة: بيقف دلوقتي..."
             return
         }
         val request = VpnService.prepare(this)
@@ -225,7 +225,7 @@ class MainActivity : AppCompatActivity() {
         val intent = Intent(this, DnsVpnService::class.java)
             .putExtra(DnsVpnService.EXTRA_DNS, selected.ip)
         ContextCompat.startForegroundService(this, intent)
-        binding.tvVpnStatus.text = "الحالة: بيتم التشغيل..."
+        binding.tvVpnStatus.text = "الحالة: بيتشغل دلوقتي..."
     }
 
     private fun renderVpn() {
@@ -242,7 +242,7 @@ class MainActivity : AppCompatActivity() {
             "الحالة: شغال على DNS " + VpnState.dnsIp
         else
             "الحالة: متوقف"
-        binding.tvVpnCount.text = "استعلامات عدّت من الـVPN: " + VpnState.forwarded.get()
+        binding.tvVpnCount.text = "استعلامات DNS عدّت من الـVPN: " + VpnState.forwarded.get()
     }
 
     // ------------------------------------------------------------------ games
