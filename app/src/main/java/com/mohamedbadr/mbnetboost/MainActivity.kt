@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Log
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -32,6 +33,7 @@ class MainActivity : AppCompatActivity() {
     private var selected: DnsServer = DnsBenchmark.servers[0]
     private var pickedByUser = false
     private var benchmarking = false
+    private var lastVpnRender: String? = null
 
     private val vpnPermission =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -176,8 +178,20 @@ class MainActivity : AppCompatActivity() {
             if (result.available && (current == null || result.avg < current.avg)) best = result
         }
 
+        for (result in results) {
+            Log.i(
+                TAG,
+                "dns " + result.server.name + " " + result.server.ip +
+                    " avg=" + String.format(Locale.US, "%.1f", result.avg) +
+                    " min=" + String.format(Locale.US, "%.1f", result.min) +
+                    " jitter=" + String.format(Locale.US, "%.1f", result.jitter) +
+                    " lost=" + result.lost + "/" + result.sent
+            )
+        }
+
         val winner = best
         if (winner == null) {
+            Log.i(TAG, "dns benchmark: no resolver answered")
             binding.tvBenchmarkStatus.text =
                 "مفيش أي سيرفر رد على الاستعلامات من الشبكة دي. التطبيق مش هيعرض أرقام مش حقيقية — جرّب شبكة تانية أو اتأكد إن النت شغال."
             return
@@ -188,6 +202,7 @@ class MainActivity : AppCompatActivity() {
             selected = winner.server
             renderSelection()
         }
+        Log.i(TAG, "dns fastest=" + winner.server.name + " avg=" + String.format(Locale.US, "%.1f", winner.avg))
         binding.tvBenchmarkStatus.text = "الأسرع دلوقتي: " + winner.server.name +
             " (" + ms(winner.avg) + " متوسط، " + ms(winner.jitter) + " تذبذب). اضغط على أي سيرفر تختاره انت."
     }
@@ -215,6 +230,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderVpn() {
         val running = VpnState.running
+        val key = running.toString() + "|" + VpnState.dnsIp + "|" + VpnState.forwarded.get()
+        if (key == lastVpnRender) return
+        lastVpnRender = key
         binding.btnVpn.text = if (running) "إيقاف" else "تشغيل"
         binding.tvVpnBadge.text = if (running) "شغال" else "متوقف"
         binding.tvVpnBadge.setTextColor(
@@ -333,6 +351,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val TAG = "MBNetBoost"
         private const val ROUNDS = 6
         private const val PACKAGE_FREE_FIRE = "com.dts.freefireth"
         private const val PACKAGE_FREE_FIRE_MAX = "com.dts.freefiremax"

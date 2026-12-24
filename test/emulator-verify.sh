@@ -11,8 +11,15 @@ say() { echo; echo "=== $*"; }
 fail() { echo "FAIL: $*"; FAILED=1; }
 
 dump_ui() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
+  adb shell uiautomator dump /data/local/tmp/ui.xml > /tmp/dump.out 2>&1
+  adb shell cat /data/local/tmp/ui.xml > /tmp/ui.xml 2>/dev/null
+  if [ ! -s /tmp/ui.xml ]; then
+    adb shell uiautomator dump /sdcard/ui.xml >> /tmp/dump.out 2>&1
+    adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
+  fi
+  if [ ! -s /tmp/ui.xml ]; then
+    echo "  (ui dump failed: $(tail -1 /tmp/dump.out))"
+  fi
 }
 
 tap_id() {
