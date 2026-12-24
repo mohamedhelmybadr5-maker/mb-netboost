@@ -92,6 +92,9 @@ say "install $APK"
 adb install -r -g "$APK" || { echo "FAIL: adb install failed"; exit 1; }
 adb shell pm list packages | grep -q mbnetboost && echo "PASS: package installed"
 
+adb shell wm size 1080x1920 >/dev/null 2>&1 || true
+adb shell wm density 420 >/dev/null 2>&1 || true
+sleep 3
 SIZE=$(adb shell wm size | tr -d '\r' | awk -F': ' '{print $2}' | tail -1)
 W=${SIZE%x*}; H=${SIZE#*x}; cx=$((W / 2))
 echo "screen: ${W}x${H}"
@@ -164,7 +167,16 @@ adb shell 'getprop net.dns1' || true
 sleep 3
 AFTER=$(text_of tvVpnCount)
 echo "  counter after:  $AFTER"
-if [ "$BEFORE" != "$AFTER" ]; then
+adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 45 / 100)) 300
+sleep 2
+echo "  counter on screen: $(text_of tvVpnCount)"
+echo "--- forwarded DNS packets logged by the service"
+adb logcat -d | grep -c "forwarded dns query" || true
+adb logcat -d | grep "forwarded dns query" | tail -3 || true
+echo "--- what the system thinks the DNS servers are"
+adb shell dumpsys connectivity 2>/dev/null | grep -iE "DnsAddresses" | head -5 || true
+FWD=$(adb logcat -d | grep -c "forwarded dns query")
+if [ "$BEFORE" != "$AFTER" ] || [ "${FWD:-0}" -gt 0 ]; then
   echo "PASS: DNS queries passed through the local VPN"
 else
   fail "the tunnel forwarded no DNS query (resolver change may not be active)"

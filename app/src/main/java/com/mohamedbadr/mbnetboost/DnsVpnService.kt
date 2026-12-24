@@ -158,7 +158,10 @@ class DnsVpnService : VpnService() {
                 responseBuffer, response.length, clientIp, clientPort, serverIp, serverPort
             )
             synchronized(output) { output.write(reply) }
-            VpnState.forwarded.incrementAndGet()
+            val count = VpnState.forwarded.incrementAndGet()
+            if (count <= 3L || count % 25L == 0L) {
+                Log.i(TAG, "forwarded dns query count=" + count + " to " + dnsIp)
+            }
         } catch (e: Exception) {
             // A resolver that does not answer is simply dropped, never faked.
             Log.w(TAG, "forward failed: " + e.message)
